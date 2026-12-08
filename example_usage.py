@@ -38,7 +38,7 @@ print("Graph diagram saved to graph.png\n")
 # print("Running EDA analysis...\n")
 print("Running EDA analysis...")
 print(f"On {os.path.basename(data_path)}")
-print(f"Path: {os.path.dirname(os.path.abspath(data_path))}\n")
+print(f"Path: {os.path.dirname(os.path.abspath(data_path))}/\n")
 workflow.invoke_workflow(data_path)
 
 # Retrieve results
