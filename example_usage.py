@@ -12,6 +12,7 @@ Requires: OPENAI_API_KEY in .env file or environment variable
 
 import os
 import sys
+import pandas as pd
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from eda_workflow.eda_workflow import EDAWorkflow
@@ -58,6 +59,9 @@ analysis_steps = [
     ("analyze_relationships", "Relationships Analysis"),
 ]
 
+# Aggregates results printed as tables, first 5 rows each
+TABLE_KEYS = {"by_item", "by_month", "top_items_by_month"}
+
 for step_key, step_title in analysis_steps:
     print("=" * 60)
     print(f"{step_title.upper()}")
@@ -67,7 +71,11 @@ for step_key, step_title in analysis_steps:
     if step_key in results:
         step_results = results[step_key]
         for key, value in step_results.items():
-            if isinstance(value, dict) and len(str(value)) > 200:
+            if key in TABLE_KEYS:
+                table = pd.DataFrame.from_dict(value, orient="index")
+                print(f"{key} (first 5 of {len(table)} rows):")
+                print(table.head(5).to_string())
+            elif isinstance(value, dict) and len(str(value)) > 200:
                 print(f"{key}: {type(value).__name__} with {len(value)} items")
             else:
                 print(f"{key}: {value}")
