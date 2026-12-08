@@ -303,6 +303,59 @@ def make_eda_baseline_workflow(
             "results": results,
         }
 
+    def analyze_time_coverage_node(state: EDAState):
+        """Check the date range, days with no rows, rows per day, and spike days."""
+        logger.info("Analyzing time coverage")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+
+        date_col = find_column(df, DATE_WORDS, numeric=False)
+        if not date_col:
+            coverage = {"skipped": ["No text column named like a date"]}
+        else:
+            dates = pd.to_datetime(df[date_col], errors="coerce")
+            valid = dates.dropna().dt.normalize()
+            coverage = {
+                "date_column": date_col,
+                "rows_without_valid_date": int(dates.isna().sum()),
+            }
+            if valid.empty:
+                coverage["skipped"] = ["No values parse as dates"]
+            else:
+                per_day = valid.value_counts().sort_index()
+                all_days = pd.date_range(valid.min(), valid.max(), freq="D")
+                missing_days = all_days.difference(per_day.index)
+                median = float(per_day.median())
+
+                def by_day(counts):
+                    return {d.strftime("%Y-%m-%d"): int(c) for d, c in counts.items()}
+
+                coverage.update({
+                    "first_date": valid.min().strftime("%Y-%m-%d"),
+                    "last_date": valid.max().strftime("%Y-%m-%d"),
+                    "days_in_range": len(all_days),
+                    "days_with_rows": int(per_day.size),
+                    "days_without_rows": len(missing_days),
+                    "first_days_without_rows": [d.strftime("%Y-%m-%d") for d in missing_days[:10]],
+                    "rows_per_day": {
+                        "median": round(median, 2),
+                        "min": int(per_day.min()),
+                        "max": int(per_day.max()),
+                    },
+                    "busiest_days": by_day(per_day.sort_values(ascending=False, kind="stable").head(5)),
+                    "quietest_days": by_day(per_day.sort_values(kind="stable").head(5)),
+                    "days_above_3x_median": by_day(
+                        per_day[per_day > 3 * median].sort_values(ascending=False, kind="stable").head(10)
+                    ),
+                })
+
+        results["analyze_time_coverage"] = coverage
+
+        return {
+            "current_step": "analyze_time_coverage",
+            "results": results,
+        }
+    
     def compute_aggregates_node(state: EDAState):
         """Compute group-by aggregates on key columns.
         
@@ -403,10 +456,12 @@ def make_eda_baseline_workflow(
     workflow.add_node("extract_observations_2", extract_observations_node)
     workflow.add_node("check_validity", check_validity_node)
     workflow.add_node("extract_observations_3", extract_observations_node)
-    workflow.add_node("compute_aggregates", compute_aggregates_node)
+    workflow.add_node("analyze_time_coverage", analyze_time_coverage_node)
     workflow.add_node("extract_observations_4", extract_observations_node)
-    workflow.add_node("analyze_relationships", analyze_relationships_node)
+    workflow.add_node("compute_aggregates", compute_aggregates_node)
     workflow.add_node("extract_observations_5", extract_observations_node)
+    workflow.add_node("analyze_relationships", analyze_relationships_node)
+    workflow.add_node("extract_observations_6", extract_observations_node)
     workflow.add_node("synthesize_findings", synthesize_findings_node)
     
     workflow.set_entry_point("profile_dataset")
@@ -416,11 +471,13 @@ def make_eda_baseline_workflow(
     workflow.add_edge("analyze_missingness", "extract_observations_2")
     workflow.add_edge("extract_observations_2", "check_validity")
     workflow.add_edge("check_validity", "extract_observations_3")
-    workflow.add_edge("extract_observations_3", "compute_aggregates")
-    workflow.add_edge("compute_aggregates", "extract_observations_4")
-    workflow.add_edge("extract_observations_4", "analyze_relationships")
-    workflow.add_edge("analyze_relationships", "extract_observations_5")
-    workflow.add_edge("extract_observations_5", "synthesize_findings")
+    workflow.add_edge("extract_observations_3", "analyze_time_coverage")
+    workflow.add_edge("analyze_time_coverage", "extract_observations_4")
+    workflow.add_edge("extract_observations_4", "compute_aggregates")
+    workflow.add_edge("compute_aggregates", "extract_observations_5")
+    workflow.add_edge("extract_observations_5", "analyze_relationships")
+    workflow.add_edge("analyze_relationships", "extract_observations_6")
+    workflow.add_edge("extract_observations_6", "synthesize_findings")
     workflow.add_edge("synthesize_findings", END)
     
     app = workflow.compile(checkpointer=checkpointer, name=WORKFLOW_NAME)

@@ -52,6 +52,7 @@ analysis_steps = [
     ("profile_dataset", "Dataset Profile"),
     ("analyze_missingness", "Missingness Analysis"),
     ("check_validity", "Validity Checks"),
+    ("analyze_time_coverage", "Time Coverage"),
     ("compute_aggregates", "Aggregates Analysis"),
     ("analyze_relationships", "Relationships Analysis"),
 ]

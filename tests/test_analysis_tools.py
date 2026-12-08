@@ -60,3 +60,25 @@ def test_validity_skips_what_it_cannot_find(plain):
     assert "id_column" not in v
     assert "total_check" not in v
     assert len(v["skipped"]) == 2
+
+
+def test_time_coverage_reports_range_gaps_and_busiest_days(sales):
+    t = sales["analyze_time_coverage"]
+    assert t["date_column"] == "Transaction Date"
+    assert (t["first_date"], t["last_date"]) == ("2023-01-01", "2023-02-02")
+    assert t["days_in_range"] == 33
+    assert t["days_with_rows"] == 5
+    assert t["days_without_rows"] == 28
+    assert t["first_days_without_rows"][0] == "2023-01-03"
+    assert list(t["busiest_days"].items())[0] == ("2023-01-01", 2)
+
+
+def test_time_coverage_counts_dates_that_do_not_parse(tmp_path):
+    df = pd.DataFrame({"Date": ["2023-01-01", "unknown", "2023-01-02"], "x": [1, 2, 3]})
+    t = run(tmp_path, df)["analyze_time_coverage"]
+    assert t["rows_without_valid_date"] == 1
+    assert t["days_with_rows"] == 2
+
+
+def test_time_coverage_skips_without_a_date_column(plain):
+    assert "skipped" in plain["analyze_time_coverage"]
