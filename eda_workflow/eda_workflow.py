@@ -382,6 +382,9 @@ def make_eda_baseline_workflow(
 
         columns_used = {"item": item, "quantity": qty, "price": price, "total": total, "date": date_col}
         aggregates = {"columns_used": {role: col for role, col in columns_used.items() if col}}
+        if not aggregates["columns_used"]:
+            results["compute_aggregates"] = {"skipped": ["No sales columns (item, quantity, price, total, or date)"]}
+            return {"current_step": "compute_aggregates", "results": results}
 
         overall = {"transactions": len(df)}
         for name, col in [("median_quantity", qty), ("median_price_per_unit", price), ("median_total_spent", total)]:
@@ -489,7 +492,11 @@ def make_eda_baseline_workflow(
         if model is None or not current_step or current_step not in results:
             return {"observations": observations}
         
-        step_results = results.get(current_step, {})
+        # Skip notes are for the reader; the LLM read them as gaps in the data
+        step_results = {k: v for k, v in results.get(current_step, {}).items() if k != "skipped"}
+        if not step_results:
+            observations[current_step] = ["Skipped: this step doesn't apply to this data."]
+            return {"observations": observations}
         
         class ObservationOutput(BaseModel):
             observations: list[str] = Field(description="1-3 concise, actionable observations")

@@ -1,5 +1,8 @@
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
+from langchain_core.runnables import RunnableLambda
 
 from eda_workflow.eda_workflow import EDAWorkflow
 
@@ -124,11 +127,35 @@ def test_aggregates_by_month_and_top_items(sales):
     assert agg["top_items_by_month"]["2023-02"]["coffee"] == 1
 
 
-def test_aggregates_skip_by_item_and_by_month_without_those_columns(plain):
-    agg = plain["compute_aggregates"]
-    assert agg["overall"] == {"transactions": 3}
-    assert "by_item" not in agg and "by_month" not in agg
-    assert len(agg["skipped"]) == 2
+def test_aggregates_skip_entirely_without_sales_columns(plain):
+    assert plain["compute_aggregates"] == {"skipped": ["No sales columns (item, quantity, price, total, or date)"]}
+
+
+class FakeModel:
+    """Stands in for the LLM: records each prompt and returns a fixed answer."""
+
+    def __init__(self):
+        self.prompts = []
+
+    def with_structured_output(self, schema):
+        def answer(prompt_value):
+            self.prompts.append(prompt_value.to_string())
+            return SimpleNamespace(observations=["ok"], summary="ok", recommendations=["ok"])
+
+        return RunnableLambda(answer)
+
+
+def test_skip_notes_never_reach_the_llm(tmp_path):
+    path = tmp_path / "data.csv"
+    pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]}).to_csv(path, index=False)
+    model = FakeModel()
+    workflow = EDAWorkflow(model=model)
+    workflow.invoke_workflow(str(path))
+    observations = workflow.get_observations()
+    for step in ["analyze_time_coverage", "compute_aggregates", "analyze_relationships"]:
+        assert observations[step] == ["Skipped: this step doesn't apply to this data."]
+    assert observations["check_validity"] == ["ok"]
+    assert not any("'skipped'" in prompt for prompt in model.prompts)
 
 
 def test_relationships_correlations_and_prices_per_item(sales):
