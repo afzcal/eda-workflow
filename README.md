@@ -11,6 +11,23 @@ The workflow follows a sequential process:
 
 This approach combines deterministic pandas-based analysis with LLM-powered interpretation.
 
+## Analysis Tools
+
+The workflow runs six tools in this order. The first two came with the course; we added the other four. After each tool, the LLM writes 1-3 observations about its results.
+
+| Tool | What it looks for | Why we chose it |
+|---|---|---|
+| Profile (`profile_dataset`) | Rows, columns, data types, and summary statistics | Course baseline: what the table holds |
+| Missingness (`analyze_missingness`) | Blank cells per column, and how many rows are complete | Course baseline: what's absent |
+| Validity checks (`check_validity`) | Repeated rows; repeated IDs (how many are distinct, and the 5 most repeated); placeholder text such as "unknown" or "error", each kind counted on its own; rows where total spent isn't quantity × price (within 0.01) | A cell can be filled in and still be wrong, and missingness only counts blanks |
+| Time coverage (`analyze_time_coverage`) | First and last date, days with no rows, rows per day (min, p10, p25, p50, p75, p90, and max), the 5 busiest and 5 quietest days, and days above 3 times the median | Gaps and spikes in the dates change what any trend means |
+| Aggregates (`compute_aggregates`) | Overall median quantity, price per unit, and total spent; by item (top 10 by transactions); by month; and monthly transactions for the top 5 items | How sales split by item and by month (see the note below) |
+| Relationships (`analyze_relationships`) | Correlations between numeric columns, and items sold at more than one price | Which numbers move together, and whether each item sells at one price |
+
+**Aggregates is built for sales data.** It assumes transaction data: an item column, quantity, price per unit, total spent, and a date. It's how we chose to break down the cafe sales, not a general way to aggregate any dataset. Other kinds of data would need their own breakdown.
+
+**Columns are found by name.** Each tool finds the columns it needs by words in their names: ID (`id`), item (`item`, `product`, `category`), quantity (`quantity`, `qty`, `units`), price (`price`), total (`total`, `spent`, `amount`, `revenue`), and date (`date`, `time`, `datetime`, `timestamp`). When a column isn't found, the tool skips that part and lists it under `skipped`. The skip notes are printed but not sent to the LLM, so it doesn't treat a check that doesn't apply as a problem in the data. A date column with another name, such as `joined`, isn't found.
+
 ## Setup
 
 ### Prerequisites
@@ -108,6 +125,22 @@ poetry run python example_usage.py
 
 This runs a full analysis on the sample dataset and prints the results for each step.
 
+To run it on another CSV, pass its path:
+
+```bash
+poetry run python example_usage.py path/to/your_data.csv
+```
+
+The aggregates breakdowns print as tables of their first 5 rows; the LLM gets all the rows.
+
+### Running the Tests
+
+```bash
+poetry run pytest
+```
+
+The tests run the workflow on small made-up CSVs without calling the LLM (`EDAWorkflow(model=None)`). One uses a stand-in model to check that skip notes never reach the prompt.
+
 ## Project Structure
 
 ```
@@ -122,6 +155,8 @@ eda-agent/
 │       ├── extract_observations_human.txt
 │       ├── synthesize_findings_system.txt
 │       └── synthesize_findings_human.txt
+├── tests/
+│   └── test_analysis_tools.py     # Tests for the analysis tools
 ├── .env.example                   # Environment variable template
 ├── example_usage.py               # Example script
 ├── pyproject.toml                 # Dependencies configuration
