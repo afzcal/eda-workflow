@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from typing import Optional, TypedDict
 
 import pandas as pd
@@ -19,6 +20,32 @@ def load_prompt(filename: str) -> str:
     prompt_path = os.path.join(PROMPTS_DIR, filename)
     with open(prompt_path, "r") as f:
         return f.read()
+
+
+# Words that identify a column's role by name, matched against the words in the column name.
+ID_WORDS = ["id"]
+ITEM_WORDS = ["item", "product", "category"]
+QUANTITY_WORDS = ["quantity", "qty", "units"]
+PRICE_WORDS = ["price"]
+TOTAL_WORDS = ["total", "spent", "amount", "revenue"]
+DATE_WORDS = ["date", "time", "datetime", "timestamp"]
+
+# Text that stands in for a value; each kind is counted separately.
+PLACEHOLDER_TEXT = {"unknown", "error", "n/a", "na", "none", "null", "nan", "missing", "-", "?", ""}
+
+
+def find_column(df: pd.DataFrame, keywords: list[str], numeric: Optional[bool] = None) -> Optional[str]:
+    """Return the first column whose name contains one of the keywords as a word, or None.
+
+    numeric=True keeps only numeric columns, numeric=False only non-numeric ones.
+    """
+    for col in df.columns:
+        words = re.split(r"[^a-z0-9]+", str(col).lower())
+        if not any(k in words for k in keywords):
+            continue
+        if numeric is None or numeric == pd.api.types.is_numeric_dtype(df[col]):
+            return col
+    return None
 
 
 class EDAWorkflow:
@@ -219,6 +246,63 @@ def make_eda_baseline_workflow(
             "results": results,
         }
     
+    def check_validity_node(state: EDAState):
+        """Check repeated rows and IDs, placeholder text, and totals against quantity × price."""
+        logger.info("Checking validity")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+        skipped = []
+
+        validity = {
+            "rows": len(df),
+            "duplicate_rows": int(df.duplicated().sum()),
+        }
+
+        id_col = find_column(df, ID_WORDS)
+        if id_col:
+            counts = df[id_col].value_counts()
+            repeated = counts[counts > 1]
+            validity["id_column"] = {
+                "column": id_col,
+                "distinct_ids": int(counts.size),
+                "rows_with_repeated_id": int(repeated.sum()),
+                "most_repeated_ids": {str(k): int(v) for k, v in repeated.head(5).items()},
+            }
+        else:
+            skipped.append("ID check: no column named like an ID")
+
+        placeholders = {}
+        for col in df.select_dtypes(include=["object", "category"]).columns:
+            text = df[col].dropna().astype(str).str.strip().str.lower()
+            found = text[text.isin(PLACEHOLDER_TEXT)].value_counts()
+            if not found.empty:
+                placeholders[col] = {k: int(v) for k, v in found.items()}
+        validity["placeholder_values"] = placeholders
+
+        qty = find_column(df, QUANTITY_WORDS, numeric=True)
+        price = find_column(df, PRICE_WORDS, numeric=True)
+        total = find_column(df, TOTAL_WORDS, numeric=True)
+        if qty and price and total:
+            rows = df[[qty, price, total]].dropna()
+            mismatch = int(((rows[total] - rows[qty] * rows[price]).abs() > 0.01).sum())
+            validity["total_check"] = {
+                "rule": f"{total} = {qty} × {price}",
+                "rows_checked": len(rows),
+                "total_mismatch_rows": mismatch,
+                "total_mismatch_pct": round(mismatch / len(rows) * 100, 2) if len(rows) else 0.0,
+            }
+        else:
+            skipped.append("Total check: needs numeric quantity, price, and total columns")
+
+        if skipped:
+            validity["skipped"] = skipped
+        results["check_validity"] = validity
+
+        return {
+            "current_step": "check_validity",
+            "results": results,
+        }
+
     def compute_aggregates_node(state: EDAState):
         """Compute group-by aggregates on key columns.
         
@@ -317,10 +401,12 @@ def make_eda_baseline_workflow(
     workflow.add_node("extract_observations_1", extract_observations_node)
     workflow.add_node("analyze_missingness", analyze_missingness_node)
     workflow.add_node("extract_observations_2", extract_observations_node)
-    workflow.add_node("compute_aggregates", compute_aggregates_node)
+    workflow.add_node("check_validity", check_validity_node)
     workflow.add_node("extract_observations_3", extract_observations_node)
-    workflow.add_node("analyze_relationships", analyze_relationships_node)
+    workflow.add_node("compute_aggregates", compute_aggregates_node)
     workflow.add_node("extract_observations_4", extract_observations_node)
+    workflow.add_node("analyze_relationships", analyze_relationships_node)
+    workflow.add_node("extract_observations_5", extract_observations_node)
     workflow.add_node("synthesize_findings", synthesize_findings_node)
     
     workflow.set_entry_point("profile_dataset")
@@ -328,11 +414,13 @@ def make_eda_baseline_workflow(
     workflow.add_edge("profile_dataset", "extract_observations_1")
     workflow.add_edge("extract_observations_1", "analyze_missingness")
     workflow.add_edge("analyze_missingness", "extract_observations_2")
-    workflow.add_edge("extract_observations_2", "compute_aggregates")
-    workflow.add_edge("compute_aggregates", "extract_observations_3")
-    workflow.add_edge("extract_observations_3", "analyze_relationships")
-    workflow.add_edge("analyze_relationships", "extract_observations_4")
-    workflow.add_edge("extract_observations_4", "synthesize_findings")
+    workflow.add_edge("extract_observations_2", "check_validity")
+    workflow.add_edge("check_validity", "extract_observations_3")
+    workflow.add_edge("extract_observations_3", "compute_aggregates")
+    workflow.add_edge("compute_aggregates", "extract_observations_4")
+    workflow.add_edge("extract_observations_4", "analyze_relationships")
+    workflow.add_edge("analyze_relationships", "extract_observations_5")
+    workflow.add_edge("extract_observations_5", "synthesize_findings")
     workflow.add_edge("synthesize_findings", END)
     
     app = workflow.compile(checkpointer=checkpointer, name=WORKFLOW_NAME)

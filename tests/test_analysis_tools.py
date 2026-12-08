@@ -1,0 +1,62 @@
+import pandas as pd
+import pytest
+
+from eda_workflow.eda_workflow import EDAWorkflow
+
+COLUMNS = ["Transaction ID", "Item", "Quantity", "Price Per Unit", "Total Spent", "Transaction Date"]
+ROWS = [
+    ("T1", "coffee", 2, 2.0, 4.0, "2023-01-01"),
+    ("T2", "coffee", 1, 2.0, 2.0, "2023-01-01"),
+    ("T3", "tea", 3, 1.5, 4.5, "2023-01-02"),
+    ("T3", "tea", 3, 1.5, 4.5, "2023-01-02"),
+    ("T5", "cake", 1, 3.0, 9.0, "2023-01-04"),
+    ("T6", "unknown", 2, 1.0, 2.0, "2023-02-01"),
+    ("T7", "error", 1, 4.0, 4.0, "2023-02-01"),
+    ("T8", "coffee", 1, 2.5, 2.5, "2023-02-02"),
+]
+
+
+def run(tmp_path, df):
+    path = tmp_path / "data.csv"
+    df.to_csv(path, index=False)
+    workflow = EDAWorkflow(model=None)
+    workflow.invoke_workflow(str(path))
+    return workflow.get_results()
+
+
+@pytest.fixture
+def sales(tmp_path):
+    return run(tmp_path, pd.DataFrame(ROWS, columns=COLUMNS))
+
+
+@pytest.fixture
+def plain(tmp_path):
+    return run(tmp_path, pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]}))
+
+
+def test_results_hold_plain_python_numbers(sales):
+    assert "np." not in str(sales)
+
+
+def test_validity_counts_duplicates_ids_placeholders_and_totals(sales):
+    v = sales["check_validity"]
+    assert v["duplicate_rows"] == 1
+    assert v["id_column"]["column"] == "Transaction ID"
+    assert v["id_column"]["distinct_ids"] == 7
+    assert v["id_column"]["rows_with_repeated_id"] == 2
+    assert v["id_column"]["most_repeated_ids"] == {"T3": 2}
+    assert v["placeholder_values"] == {"Item": {"unknown": 1, "error": 1}}
+    assert v["total_check"]["total_mismatch_rows"] == 1
+
+
+def test_validity_counts_placeholder_text_in_a_number_column(tmp_path):
+    df = pd.DataFrame({"Quantity": ["1", "ERROR", "2"], "x": [1, 2, 3]})
+    v = run(tmp_path, df)["check_validity"]
+    assert v["placeholder_values"] == {"Quantity": {"error": 1}}
+
+
+def test_validity_skips_what_it_cannot_find(plain):
+    v = plain["check_validity"]
+    assert "id_column" not in v
+    assert "total_check" not in v
+    assert len(v["skipped"]) == 2
