@@ -11,6 +11,7 @@ Requires: OPENAI_API_KEY in .env file or environment variable
 """
 
 import os
+import sys
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from eda_workflow.eda_workflow import EDAWorkflow
@@ -18,8 +19,8 @@ from eda_workflow.eda_workflow import EDAWorkflow
 # Load environment variables from .env file
 load_dotenv()
 
-# Path to sample dataset
-data_path = os.path.join("data", "cafe_sales.csv")
+# Path to the dataset: the first argument, or the sample cafe data
+data_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "cafe_sales.csv")
 
 # Initialize OpenAI model
 llm = ChatOpenAI(
