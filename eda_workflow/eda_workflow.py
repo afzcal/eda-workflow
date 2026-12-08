@@ -357,15 +357,80 @@ def make_eda_baseline_workflow(
         }
     
     def compute_aggregates_node(state: EDAState):
-        """Compute group-by aggregates on key columns.
-        
-        TODO: Implement this analysis tool.
-        
-        See profile_dataset_node and analyze_missingness_node for reference.
-        Store your results in results["compute_aggregates"] and return
-        {"current_step": "compute_aggregates", "results": results}.
+        """Compute sales aggregates: overall, by item, and by month.
+
+        Sales-specific: this breakdown assumes transaction data (an item column,
+        quantity, price per unit, total spent, and a date). It is how we chose to
+        aggregate the cafe sales data, not a general recipe; a different kind of
+        dataset would need a different aggregation. Parts whose columns aren't
+        found are skipped and listed.
         """
         logger.info("Computing aggregates")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+        skipped = []
+
+        item = find_column(df, ITEM_WORDS, numeric=False)
+        qty = find_column(df, QUANTITY_WORDS, numeric=True)
+        price = find_column(df, PRICE_WORDS, numeric=True)
+        total = find_column(df, TOTAL_WORDS, numeric=True)
+        date_col = find_column(df, DATE_WORDS, numeric=False)
+
+        columns_used = {"item": item, "quantity": qty, "price": price, "total": total, "date": date_col}
+        aggregates = {"columns_used": {role: col for role, col in columns_used.items() if col}}
+
+        overall = {"transactions": len(df)}
+        for name, col in [("median_quantity", qty), ("median_price_per_unit", price), ("median_total_spent", total)]:
+            if col:
+                overall[name] = round(float(df[col].median()), 2)
+        aggregates["overall"] = overall
+
+        def summarize(grouped, measures):
+            table = pd.DataFrame({"transactions": grouped.size()})
+            for name, col, how in measures:
+                if col:
+                    table[name] = grouped[col].agg(how)
+            return table
+
+        top_items = []
+        if item:
+            by_item = summarize(df.groupby(item), [
+                ("avg_quantity", qty, "mean"),
+                ("avg_price_per_unit", price, "mean"),
+                ("avg_total_spent", total, "mean"),
+            ]).sort_values("transactions", ascending=False, kind="stable")
+            aggregates["by_item"] = by_item.head(10).round(2).to_dict(orient="index")
+            top_items = list(by_item.index[:5])
+        else:
+            skipped.append("By item: no text column named like an item")
+
+        if date_col:
+            dates = pd.to_datetime(df[date_col], errors="coerce")
+            dated = df[dates.notna()]
+            month = dates[dates.notna()].dt.strftime("%Y-%m").rename("month")
+            by_month = summarize(dated.groupby(month), [
+                ("items_sold", qty, "sum"),
+                ("avg_price_per_unit", price, "mean"),
+                ("total_spent", total, "sum"),
+            ])
+            aggregates["by_month"] = by_month.round(2).to_dict(orient="index")
+            if top_items:
+                top = dated[dated[item].isin(top_items)]
+                counts = pd.crosstab(month.loc[top.index], top[item]).reindex(columns=top_items, fill_value=0)
+                aggregates["top_items_by_month"] = counts.to_dict(orient="index")
+            if dates.isna().any():
+                aggregates["rows_without_valid_date"] = int(dates.isna().sum())
+        else:
+            skipped.append("By month: no text column named like a date")
+
+        if skipped:
+            aggregates["skipped"] = skipped
+        results["compute_aggregates"] = aggregates
+
+        return {
+            "current_step": "compute_aggregates",
+            "results": results,
+        }
     
     def analyze_relationships_node(state: EDAState):
         """Analyze relationships between variables.

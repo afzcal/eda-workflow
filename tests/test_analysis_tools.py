@@ -82,3 +82,43 @@ def test_time_coverage_counts_dates_that_do_not_parse(tmp_path):
 
 def test_time_coverage_skips_without_a_date_column(plain):
     assert "skipped" in plain["analyze_time_coverage"]
+
+
+def test_aggregates_overall_medians(sales):
+    overall = sales["compute_aggregates"]["overall"]
+    assert overall == {
+        "transactions": 8,
+        "median_quantity": 1.5,
+        "median_price_per_unit": 2.0,
+        "median_total_spent": 4.0,
+    }
+
+
+def test_aggregates_by_item_sorted_by_transactions(sales):
+    by_item = sales["compute_aggregates"]["by_item"]
+    assert list(by_item)[0] == "coffee"
+    assert by_item["coffee"] == {
+        "transactions": 3,
+        "avg_quantity": 1.33,
+        "avg_price_per_unit": 2.17,
+        "avg_total_spent": 2.83,
+    }
+
+
+def test_aggregates_by_month_and_top_items(sales):
+    agg = sales["compute_aggregates"]
+    assert agg["by_month"]["2023-01"] == {
+        "transactions": 5,
+        "items_sold": 10,
+        "avg_price_per_unit": 2.0,
+        "total_spent": 24.0,
+    }
+    assert agg["top_items_by_month"]["2023-01"]["coffee"] == 2
+    assert agg["top_items_by_month"]["2023-02"]["coffee"] == 1
+
+
+def test_aggregates_skip_by_item_and_by_month_without_those_columns(plain):
+    agg = plain["compute_aggregates"]
+    assert agg["overall"] == {"transactions": 3}
+    assert "by_item" not in agg and "by_month" not in agg
+    assert len(agg["skipped"]) == 2
