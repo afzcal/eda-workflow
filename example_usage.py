@@ -35,7 +35,10 @@ workflow._compiled_graph.get_graph().draw_mermaid_png(output_file_path="graph.pn
 print("Graph diagram saved to graph.png\n")
 
 # Run analysis on the dataset
-print("Running EDA analysis...\n")
+# print("Running EDA analysis...\n")
+print("Running EDA analysis...")
+print(f"On {os.path.basename(data_path)}")
+print(f"Path: {os.path.abspath(data_path)}\n")
 workflow.invoke_workflow(data_path)
 
 # Retrieve results
