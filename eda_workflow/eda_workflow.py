@@ -433,15 +433,46 @@ def make_eda_baseline_workflow(
         }
     
     def analyze_relationships_node(state: EDAState):
-        """Analyze relationships between variables.
-        
-        TODO: Implement this analysis tool.
-        
-        See profile_dataset_node and analyze_missingness_node for reference.
-        Store your results in results["analyze_relationships"] and return
-        {"current_step": "analyze_relationships", "results": results}.
-        """
+        """Correlations between numeric columns, and the distinct prices of each item."""
         logger.info("Analyzing relationships")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+        relationships = {}
+        skipped = []
+
+        id_col = find_column(df, ID_WORDS)
+        numeric = [c for c in df.select_dtypes(include="number").columns if c != id_col]
+        if len(numeric) >= 2:
+            corr = df[numeric].corr()
+            pairs = []
+            for i, a in enumerate(numeric):
+                for b in numeric[i + 1:]:
+                    if pd.notna(corr.loc[a, b]):
+                        pairs.append((f"{a} ~ {b}", round(float(corr.loc[a, b]), 2)))
+            pairs.sort(key=lambda pair: abs(pair[1]), reverse=True)
+            relationships["numeric_correlations"] = dict(pairs[:10])
+        else:
+            skipped.append("Correlations: fewer than two numeric columns")
+
+        item = find_column(df, ITEM_WORDS, numeric=False)
+        price = find_column(df, PRICE_WORDS, numeric=True)
+        if item and price:
+            prices = df.dropna(subset=[item, price]).groupby(item)[price].unique()
+            relationships["distinct_prices_per_item"] = {str(k): len(v) for k, v in prices.items()}
+            relationships["items_with_several_prices"] = {
+                str(k): sorted(float(p) for p in v)[:10] for k, v in prices.items() if len(v) > 1
+            }
+        else:
+            skipped.append("Prices per item: needs a text item column and a numeric price column")
+
+        if skipped:
+            relationships["skipped"] = skipped
+        results["analyze_relationships"] = relationships
+
+        return {
+            "current_step": "analyze_relationships",
+            "results": results,
+        }
     
     def extract_observations_node(state: EDAState):
         """Extract observations from the latest analysis results using LLM."""

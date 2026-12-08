@@ -122,3 +122,17 @@ def test_aggregates_skip_by_item_and_by_month_without_those_columns(plain):
     assert agg["overall"] == {"transactions": 3}
     assert "by_item" not in agg and "by_month" not in agg
     assert len(agg["skipped"]) == 2
+
+
+def test_relationships_correlations_and_prices_per_item(sales):
+    r = sales["analyze_relationships"]
+    assert len(r["numeric_correlations"]) == 3
+    assert all(" ~ " in pair for pair in r["numeric_correlations"])
+    assert r["distinct_prices_per_item"]["coffee"] == 2
+    assert r["items_with_several_prices"] == {"coffee": [2.0, 2.5]}
+
+
+def test_relationships_skip_with_one_numeric_column_and_no_item(plain):
+    r = plain["analyze_relationships"]
+    assert "numeric_correlations" not in r
+    assert len(r["skipped"]) == 2
