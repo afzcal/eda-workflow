@@ -255,7 +255,7 @@ def make_eda_baseline_workflow(
         step_results = results.get(current_step, {})
         
         class ObservationOutput(BaseModel):
-            observations: list[str] = Field(description="1-2 concise, actionable observations")
+            observations: list[str] = Field(description="1-3 concise, actionable observations")
         
         observation_prompt = ChatPromptTemplate.from_messages([
             ("system", load_prompt("extract_observations_system.txt")),
