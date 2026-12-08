@@ -125,6 +125,10 @@ poetry run python example_usage.py
 
 This runs a full analysis on the sample dataset and prints the results for each step.
 
+Output of a run on the sample cafe data (2026-12-08, `gpt-4o-mini`):
+
+![Example run on the cafe data](docs/example_run_cafe.png)
+
 To run it on another CSV, pass its path:
 
 ```bash
@@ -147,6 +151,8 @@ The tests run the workflow on small made-up CSVs without calling the LLM (`EDAWo
 eda-agent/
 ├── data/
 │   └── cafe_sales.csv             # Sample dataset
+├── docs/
+│   └── example_run_cafe.png       # Output of a run on the sample data
 ├── eda_workflow/
 │   ├── __init__.py
 │   ├── eda_workflow.py             # Main workflow class and graph
