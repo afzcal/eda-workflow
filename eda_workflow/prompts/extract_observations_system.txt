@@ -13,7 +13,7 @@ Read the results of the analysis step below and write 1-3 observations about wha
 
 # Constraints
 - Use only the numbers in the results. Don't add outside knowledge, assumptions about the business, or columns that aren't there.
-- Speak only to what this step measured. For example, a missingness step counts blank cells; it can't show whether the values themselves are valid.
+- Speak only to what this step measured. Don't judge overall data quality from one step: a missingness step with no blank cells shows only that no cells are blank, not that the data is clean.
 - Don't recommend fixes or next steps; the synthesis step does that.
 - Return 1-3 observations, never more.
 - Keep each observation under 40 words.
