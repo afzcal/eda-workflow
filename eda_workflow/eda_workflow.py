@@ -338,8 +338,12 @@ def make_eda_baseline_workflow(
                     "days_without_rows": len(missing_days),
                     "first_days_without_rows": [d.strftime("%Y-%m-%d") for d in missing_days[:10]],
                     "rows_per_day": {
-                        "median": round(median, 2),
                         "min": int(per_day.min()),
+                        "p10": round(float(per_day.quantile(0.10)), 2),
+                        "p25": round(float(per_day.quantile(0.25)), 2),
+                        "p50(median)": round(median, 2),
+                        "p75": round(float(per_day.quantile(0.75)), 2),
+                        "p90": round(float(per_day.quantile(0.90)), 2),
                         "max": int(per_day.max()),
                     },
                     "busiest_days": by_day(per_day.sort_values(ascending=False, kind="stable").head(5)),

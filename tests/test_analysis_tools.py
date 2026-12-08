@@ -73,6 +73,13 @@ def test_time_coverage_reports_range_gaps_and_busiest_days(sales):
     assert list(t["busiest_days"].items())[0] == ("2023-01-01", 2)
 
 
+def test_time_coverage_rows_per_day_spread(sales):
+    # Rows on the 5 dated days: 2, 2, 1, 2, 1
+    spread = sales["analyze_time_coverage"]["rows_per_day"]
+    assert list(spread) == ["min", "p10", "p25", "p50(median)", "p75", "p90", "max"]
+    assert spread == {"min": 1, "p10": 1.0, "p25": 1.0, "p50(median)": 2.0, "p75": 2.0, "p90": 2.0, "max": 2}
+
+
 def test_time_coverage_counts_dates_that_do_not_parse(tmp_path):
     df = pd.DataFrame({"Date": ["2023-01-01", "unknown", "2023-01-02"], "x": [1, 2, 3]})
     t = run(tmp_path, df)["analyze_time_coverage"]
