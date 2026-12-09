@@ -9,7 +9,10 @@ Read the results of the analysis step below and write 1-3 observations about wha
 2. Pick the 1-3 findings a data scientist would most want to know before going further: data quality problems first, then notable patterns.
 3. Point out placeholder-like values (such as "unknown", "error", or "N/A") and give them weight. Don't treat them as the same thing: each could be a data quality problem, a data inconsistency, or a real attribute of the data.
 4. Write each observation in one or two sentences that name the columns and the figures it rests on.
-5. If the results show nothing notable, say so in a single observation.
+5. Start each observation with a label:
+   - [Data quality] for problems with the data itself, such as placeholder values, totals that don't reconcile, or unexpected spikes.
+   - [Analysis] for what the data says, such as which items lead, how values trend, or which columns move together.
+6. If the results show nothing notable, say so in a single observation.
 
 # Constraints
 - Use only the numbers in the results. Don't add outside knowledge, assumptions about the business, or columns that aren't there.
