@@ -26,7 +26,7 @@ The workflow runs six tools in this order. The first two came with the course; w
 
 **Aggregates is built for sales data.** It assumes transaction data: an item column, quantity, price per unit, total spent, and a date. It's how we chose to break down the cafe sales, not a general way to aggregate any dataset. Other kinds of data would need their own breakdown.
 
-**Columns are found by name.** Each tool finds the columns it needs by words in their names: ID (`id`), item (`item`, `product`, `category`), quantity (`quantity`, `qty`, `units`), price (`price`), total (`total`, `spent`, `amount`, `revenue`), and date (`date`, `time`, `datetime`, `timestamp`). When a column isn't found, the tool skips that part and lists it under `skipped`. The skip notes are printed but not sent to the LLM, so it doesn't treat a check that doesn't apply as a problem in the data. A date column with another name, such as `joined`, isn't found.
+**Columns are found by name.** Each tool finds the columns it needs by words in their names: ID (`id`), item (`item`, `product`, `category`), quantity (`quantity`, `qty`, `units`), price (`price`), total (`total`, `spent`, `amount`, `revenue`), and date (`date`, `time`, `datetime`, `timestamp`). When a column isn't found, the tool skips that part and lists it under `skipped`. The skip notes are printed but not sent to the LLM, so it doesn't treat a check that doesn't apply as a problem in the data. When no column is named like a date, the date column is the first text column where over 80% of the non-blank values parse as dates, so a date column named `joined` is found too. Plain numbers such as `2023` don't count as dates, because pandas would read them as years.
 
 ## Setup
 

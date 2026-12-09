@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import warnings
 from typing import Optional, TypedDict
 
 import pandas as pd
@@ -44,6 +45,26 @@ def find_column(df: pd.DataFrame, keywords: list[str], numeric: Optional[bool] =
         if not any(k in words for k in keywords):
             continue
         if numeric is None or numeric == pd.api.types.is_numeric_dtype(df[col]):
+            return col
+    return None
+
+
+def find_date_column(df: pd.DataFrame) -> Optional[str]:
+    """Return the first text column named like a date or, failing that, the first text
+    column where over 80% of the non-blank values parse as dates, or None.
+
+    Plain numbers don't count as dates: pandas parses "2023" as 2023-01-01.
+    """
+    date_col = find_column(df, DATE_WORDS, numeric=False)
+    if date_col:
+        return date_col
+    for col in df.select_dtypes(include="object").columns:
+        values = df[col].dropna()
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Could not infer format", category=UserWarning)
+            dates = pd.to_datetime(values, errors="coerce")
+        numbers = pd.to_numeric(values, errors="coerce")
+        if (dates.notna() & numbers.isna()).mean() > 0.8:
             return col
     return None
 
@@ -309,7 +330,7 @@ def make_eda_baseline_workflow(
         df = pd.DataFrame.from_dict(state.get("dataframe"))
         results = state.get("results", {})
 
-        date_col = find_column(df, DATE_WORDS, numeric=False)
+        date_col = find_date_column(df)
         if not date_col:
             coverage = {"skipped": ["No text column named like a date"]}
         else:
@@ -378,7 +399,7 @@ def make_eda_baseline_workflow(
         qty = find_column(df, QUANTITY_WORDS, numeric=True)
         price = find_column(df, PRICE_WORDS, numeric=True)
         total = find_column(df, TOTAL_WORDS, numeric=True)
-        date_col = find_column(df, DATE_WORDS, numeric=False)
+        date_col = find_date_column(df)
 
         columns_used = {"item": item, "quantity": qty, "price": price, "total": total, "date": date_col}
         aggregates = {"columns_used": {role: col for role, col in columns_used.items() if col}}

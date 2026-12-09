@@ -94,6 +94,45 @@ def test_time_coverage_skips_without_a_date_column(plain):
     assert "skipped" in plain["analyze_time_coverage"]
 
 
+def date_columns_used(results):
+    return results["analyze_time_coverage"].get("date_column"), results["compute_aggregates"]["columns_used"].get("date")
+
+
+def test_date_column_found_by_its_values(tmp_path):
+    df = pd.DataFrame({
+        "name": ["Ana", "Ben", "Cal"],
+        "code": ["T001", "T002", "T003"],
+        "salary": ["$52,000", "$61,500", "$48,250"],
+        "discount": ["10%", "15%", "5%"],
+        "joined": ["2024-01-15", "2023-11-02", "2022-06-30"],
+    })
+    assert date_columns_used(run(tmp_path, df)) == ("joined", "joined")
+
+
+def test_first_column_of_dates_is_used(tmp_path):
+    df = pd.DataFrame({
+        "joined": ["2024-01-15", "2023-11-02", "2022-06-30"],
+        "signup": ["01/11/2024", "03/04/2024", "02/05/2024"],
+    })
+    assert date_columns_used(run(tmp_path, df)) == ("joined", "joined")
+
+
+def test_number_strings_are_not_dates(tmp_path):
+    # pandas parses "2021" as 2021-01-01; "unknown" keeps the column as text
+    df = pd.DataFrame({"batch": ["2021", "2022", "2023", "2024", "2025", "unknown"], "x": range(6)})
+    t = run(tmp_path, df)["analyze_time_coverage"]
+    assert "date_column" not in t
+    assert "skipped" in t
+
+
+def test_date_named_column_wins_over_date_values(tmp_path):
+    df = pd.DataFrame({
+        "joined": ["2024-01-15", "2023-11-02", "2022-06-30"],
+        "Order Date": ["2024-02-01", "2024-02-02", "2024-02-03"],
+    })
+    assert date_columns_used(run(tmp_path, df)) == ("Order Date", "Order Date")
+
+
 def test_aggregates_overall_medians(sales):
     overall = sales["compute_aggregates"]["overall"]
     assert overall == {
