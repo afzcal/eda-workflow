@@ -1,7 +1,6 @@
 import logging
 import os
 import re
-import warnings
 from typing import Optional, TypedDict
 
 import pandas as pd
@@ -60,9 +59,7 @@ def find_date_column(df: pd.DataFrame) -> Optional[str]:
         return date_col
     for col in df.select_dtypes(include="object").columns:
         values = df[col].dropna()
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message="Could not infer format", category=UserWarning)
-            dates = pd.to_datetime(values, errors="coerce")
+        dates = pd.to_datetime(values, errors="coerce", format="mixed")
         numbers = pd.to_numeric(values, errors="coerce")
         if (dates.notna() & numbers.isna()).mean() > 0.8:
             return col
@@ -334,7 +331,7 @@ def make_eda_baseline_workflow(
         if not date_col:
             coverage = {"skipped": ["No date column, by name or by values"]}
         else:
-            dates = pd.to_datetime(df[date_col], errors="coerce")
+            dates = pd.to_datetime(df[date_col], errors="coerce", format="mixed")
             valid = dates.dropna().dt.normalize()
             coverage = {
                 "date_column": date_col,
@@ -433,7 +430,7 @@ def make_eda_baseline_workflow(
             skipped.append("By item: no text column named like an item")
 
         if date_col:
-            dates = pd.to_datetime(df[date_col], errors="coerce")
+            dates = pd.to_datetime(df[date_col], errors="coerce", format="mixed")
             dated = df[dates.notna()]
             month = dates[dates.notna()].dt.strftime("%Y-%m").rename("month")
             by_month = summarize(dated.groupby(month), [

@@ -96,6 +96,14 @@ def test_time_coverage_counts_dates_that_do_not_parse(tmp_path):
     assert t["days_with_rows"] == 2
 
 
+def test_time_coverage_reads_dates_written_in_several_styles(tmp_path):
+    df = pd.DataFrame({"Date": ["2023-01-05", "2023-01-06", "01/07/2023", "Jan 8, 2023"], "x": [1, 2, 3, 4]})
+    t = run(tmp_path, df)["analyze_time_coverage"]
+    assert t["rows_without_valid_date"] == 0
+    assert t["first_date"] == "2023-01-05"
+    assert t["last_date"] == "2023-01-08"
+
+
 def test_time_coverage_skips_without_a_date_column(plain):
     assert "skipped" in plain["analyze_time_coverage"]
 
