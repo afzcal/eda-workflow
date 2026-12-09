@@ -332,7 +332,7 @@ def make_eda_baseline_workflow(
 
         date_col = find_date_column(df)
         if not date_col:
-            coverage = {"skipped": ["No text column named like a date"]}
+            coverage = {"skipped": ["No date column, by name or by values"]}
         else:
             dates = pd.to_datetime(df[date_col], errors="coerce")
             valid = dates.dropna().dt.normalize()
@@ -449,7 +449,7 @@ def make_eda_baseline_workflow(
             if dates.isna().any():
                 aggregates["rows_without_valid_date"] = int(dates.isna().sum())
         else:
-            skipped.append("By month: no text column named like a date")
+            skipped.append("By month: no date column, by name or by values")
 
         if skipped:
             aggregates["skipped"] = skipped
