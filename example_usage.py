@@ -26,7 +26,10 @@ data_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "cafe_sal
 # Initialize OpenAI model
 llm = ChatOpenAI(
     model="gpt-4o-mini",
-    temperature=0
+    temperature=0,
+    max_tokens=2000,
+    timeout=120,
+    max_retries=1,
 )
 
 # Create EDA workflow with the model
