@@ -18,11 +18,11 @@ The workflow runs six tools in this order. The first two came with the course; w
 | Tool | What it looks for | Why we chose it |
 |---|---|---|
 | Profile (`profile_dataset`) | Rows, columns, data types, and summary statistics | Course baseline: what the table holds |
-| Missingness (`analyze_missingness`) | Blank cells per column, and how many rows are complete | Course baseline: what's absent |
-| Validity checks (`check_validity`) | Repeated rows; repeated IDs (how many are distinct, and the 5 most repeated); placeholder text such as "unknown" or "error", each kind counted on its own; rows where total spent isn't quantity × price (within 0.01) | A cell can be filled in and still be wrong, and missingness only counts blanks |
+| Missingness (`analyze_missingness`) | Blank cells per column; placeholder text such as "unknown" or "error", each kind counted on its own (we added this); and how many rows are complete | Course baseline: what's absent. A placeholder fills a cell without giving a value, so it's counted here, once |
+| Validity checks (`check_validity`) | Repeated rows; repeated IDs (how many are distinct, and the 5 most repeated); rows where total spent isn't quantity × price (within 0.01) | A cell can be filled in and still be wrong |
 | Time coverage (`analyze_time_coverage`) | First and last date, days with no rows, rows per day (min, p10, p25, p50, p75, p90, and max), the 5 busiest and 5 quietest days, and days above 3 times the median | Gaps and spikes in the dates change what any trend means |
 | Aggregates (`compute_aggregates`) | Overall median quantity, price per unit, and total spent; by item (top 10 by transactions); by month; and monthly transactions for the top 5 items | How sales split by item and by month (see the note below) |
-| Relationships (`analyze_relationships`) | Correlations between numeric columns, and items sold at more than one price | Which numbers move together, and whether each item sells at one price |
+| Relationships (`analyze_relationships`) | Correlations between numeric columns, and items sold at more than one price (placeholder items such as "error" left out, since they stand for several real items) | Which numbers move together, and whether each item sells at one price |
 
 **Aggregates is built for sales data.** It assumes transaction data: an item column, quantity, price per unit, total spent, and a date. It's how we chose to break down the cafe sales, not a general way to aggregate any dataset. Other kinds of data would need their own breakdown.
 

@@ -247,11 +247,19 @@ def make_eda_baseline_workflow(
         )
         
         high_missing = {col: pct for col, pct in missing_pct.items() if pct > 20}
-        
+
+        placeholders = {}
+        for col in df.select_dtypes(include=["object", "category"]).columns:
+            text = df[col].dropna().astype(str).str.strip().str.lower()
+            found = text[text.isin(PLACEHOLDER_TEXT)].value_counts()
+            if not found.empty:
+                placeholders[col] = {k: int(v) for k, v in found.items()}
+
         missingness = {
             "total_rows": len(df),
             "missing_count": missing_count,
             "missing_percentage": missing_pct,
+            "placeholder_values": placeholders,
             "high_missing_columns": high_missing,
             "complete_rows": int(df.dropna().shape[0]),
             "complete_rows_pct": (
@@ -268,7 +276,7 @@ def make_eda_baseline_workflow(
         }
     
     def check_validity_node(state: EDAState):
-        """Check repeated rows and IDs, placeholder text, and totals against quantity × price."""
+        """Check repeated rows and IDs, and totals against quantity × price."""
         logger.info("Checking validity")
         df = pd.DataFrame.from_dict(state.get("dataframe"))
         results = state.get("results", {})
@@ -291,14 +299,6 @@ def make_eda_baseline_workflow(
             }
         else:
             skipped.append("ID check: no column named like an ID")
-
-        placeholders = {}
-        for col in df.select_dtypes(include=["object", "category"]).columns:
-            text = df[col].dropna().astype(str).str.strip().str.lower()
-            found = text[text.isin(PLACEHOLDER_TEXT)].value_counts()
-            if not found.empty:
-                placeholders[col] = {k: int(v) for k, v in found.items()}
-        validity["placeholder_values"] = placeholders
 
         qty = find_column(df, QUANTITY_WORDS, numeric=True)
         price = find_column(df, PRICE_WORDS, numeric=True)
@@ -485,7 +485,10 @@ def make_eda_baseline_workflow(
         item = find_column(df, ITEM_WORDS, numeric=False)
         price = find_column(df, PRICE_WORDS, numeric=True)
         if item and price:
-            prices = df.dropna(subset=[item, price]).groupby(item)[price].unique()
+            # A placeholder item such as "error" stands for several real items, so its prices would mislead.
+            named = df.dropna(subset=[item, price])
+            named = named[~named[item].astype(str).str.strip().str.lower().isin(PLACEHOLDER_TEXT)]
+            prices = named.groupby(item)[price].unique()
             relationships["distinct_prices_per_item"] = {str(k): len(v) for k, v in prices.items()}
             relationships["items_with_several_prices"] = {
                 str(k): sorted(float(p) for p in v)[:10] for k, v in prices.items() if len(v) > 1

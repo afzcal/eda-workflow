@@ -41,21 +41,27 @@ def test_results_hold_plain_python_numbers(sales):
     assert "np." not in str(sales)
 
 
-def test_validity_counts_duplicates_ids_placeholders_and_totals(sales):
+def test_validity_counts_duplicates_ids_and_totals(sales):
     v = sales["check_validity"]
     assert v["duplicate_rows"] == 1
     assert v["id_column"]["column"] == "Transaction ID"
     assert v["id_column"]["distinct_ids"] == 7
     assert v["id_column"]["rows_with_repeated_id"] == 2
     assert v["id_column"]["most_repeated_ids"] == {"T3": 2}
-    assert v["placeholder_values"] == {"Item": {"unknown": 1, "error": 1}}
     assert v["total_check"]["total_mismatch_rows"] == 1
+    assert "placeholder_values" not in v
 
 
-def test_validity_counts_placeholder_text_in_a_number_column(tmp_path):
+def test_missingness_counts_placeholders_next_to_blanks(sales):
+    m = sales["analyze_missingness"]
+    assert m["missing_count"]["Item"] == 0
+    assert m["placeholder_values"] == {"Item": {"unknown": 1, "error": 1}}
+
+
+def test_missingness_counts_placeholder_text_in_a_number_column(tmp_path):
     df = pd.DataFrame({"Quantity": ["1", "ERROR", "2"], "x": [1, 2, 3]})
-    v = run(tmp_path, df)["check_validity"]
-    assert v["placeholder_values"] == {"Quantity": {"error": 1}}
+    m = run(tmp_path, df)["analyze_missingness"]
+    assert m["placeholder_values"] == {"Quantity": {"error": 1}}
 
 
 def test_validity_skips_what_it_cannot_find(plain):
@@ -203,6 +209,8 @@ def test_relationships_correlations_and_prices_per_item(sales):
     assert all(" ~ " in pair for pair in r["numeric_correlations"])
     assert r["distinct_prices_per_item"]["coffee"] == 2
     assert r["items_with_several_prices"] == {"coffee": [2.0, 2.5]}
+    assert "unknown" not in r["distinct_prices_per_item"]
+    assert "error" not in r["distinct_prices_per_item"]
 
 
 def test_relationships_skip_with_one_numeric_column_and_no_item(plain):
